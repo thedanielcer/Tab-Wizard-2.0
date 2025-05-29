@@ -11,6 +11,7 @@ from websockets.exceptions import InvalidHandshake, InvalidStatus
 
 from core.favicon_handler import get_favicon_string_base64
 from core.tab_title_cleaner import clean_tab_title
+from ui.tray_icon import set_personal_connected, set_work_connected
 
 load_dotenv()
 
@@ -77,6 +78,10 @@ class ConnectionManager:
                 try:
                     self.logger.info(f"Connecting to {profile} WebSocket on port {debug_port}...")
                     async with websockets.connect(ws_url, open_timeout=3, ping_interval=None) as websocket:
+                        if profile == "personal":
+                            set_personal_connected(True)
+                        elif profile == "work":
+                            set_work_connected(True)
                         self.logger.info(f"Connected to {profile} WebSocket")
                         # Enable target discovery to receive tab events
                         await websocket.send(json.dumps({
@@ -88,12 +93,29 @@ class ConnectionManager:
                         await self.event_loop(websocket, profile)
                 except InvalidStatus as e:
                     self.logger.error(f"{profile} WebSocket handshake failed: {e}")
+                    if profile == "personal":
+                        set_personal_connected(False)
+                    elif profile == "work":
+                        set_work_connected(False)
                 except InvalidHandshake as e:
                     self.logger.error(f"{profile} WebSocket connection rejected (status {e.status_code})")
+                    if profile == "personal":
+                        set_personal_connected(False)
+                    elif profile == "work":
+                        set_work_connected(False)
                 except Exception as e:
                     self.logger.error(f"Error connecting to {profile} WebSocket: {e}")
+                    if profile == "personal":
+                        set_personal_connected(False)
+                    elif profile == "work":
+                        set_work_connected(False)
             else:
                 self.logger.debug(f"{profile} Edge not available yet...")
+                if profile == "personal":
+                    set_personal_connected(False)
+                elif profile == "work":
+                    set_work_connected(False)
+
 
             # Wait before attempting to reconnect
             await asyncio.sleep(2)
@@ -191,7 +213,7 @@ class ConnectionManager:
             favicon = get_favicon_string_base64(url)
 
             if self.broadcast_callback:
-                await self.broadcast_event_to_plugins("new_tab", target_id, cleaned_tab_title, favicon, profile)
+                await self.broadcast_event_to_plugins("new_tab", target_id, cleaned_tab_title, favicon, profile, url)
 
     async def handle_tab_info_changed_event(self, event: dict, profile: str):
         """Handle updates to existing tabs or newly discovered tabs.
@@ -231,9 +253,9 @@ class ConnectionManager:
             if self.broadcast_callback:
                 # Broadcast either a new tab or tab info change event
                 if new_tab:
-                    await self.broadcast_event_to_plugins("new_tab", target_id, cleaned_tab_title, favicon, profile)
+                    await self.broadcast_event_to_plugins("new_tab", target_id, cleaned_tab_title, favicon, profile, url)
                 else:
-                    await self.broadcast_event_to_plugins("tab_info_change", target_id, cleaned_tab_title, favicon, profile)
+                    await self.broadcast_event_to_plugins("tab_info_change", target_id, cleaned_tab_title, favicon, profile, url)
 
     async def handle_tab_closed_event(self, event: dict, profile: str):
         """Handle the closing of a tab.
@@ -254,9 +276,9 @@ class ConnectionManager:
             # Remove the tab from our tracking
             self.page_targets[profile].remove(target_id)
             if self.broadcast_callback:
-                await self.broadcast_event_to_plugins("tab_closed", target_id, "", "", profile)
+                await self.broadcast_event_to_plugins("tab_closed", target_id, "", "", profile, "")
     
-    async def broadcast_event_to_plugins(self, type: str, tabId: str, title: str, favicon: str, profile: str):
+    async def broadcast_event_to_plugins(self, type: str, tabId: str, title: str, favicon: str, profile: str, url: str):
         """Broadcast an event to all connected plugins with tab information.
         
         Args:
@@ -278,6 +300,7 @@ class ConnectionManager:
                     "tabId": tabId,
                     "title": title,
                     "favicon": favicon,
+                    "url": url
                 }
             ],
             "profile": profile

@@ -13,6 +13,12 @@ CLEANING_RULES = {
     "github.com": {
         "split_by": "/",  # Take only the second part: repo name
     },
+    "amazon.com.mx": {
+        "remove_prefix": "Amazon.com.mx: ",
+    },
+    "amazon.com": {
+        "remove_prefix": "Amazon.com: ",
+    },
 }
 
 def clean_tab_title(title: str, url: str) -> str:

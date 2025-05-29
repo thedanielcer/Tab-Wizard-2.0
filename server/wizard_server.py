@@ -14,10 +14,12 @@ import threading
 import asyncio
 from dotenv import load_dotenv
 import os
+import sys
 
 from core.command_handler import handle_command
 from core.connection_manager import ConnectionManager
 from server.websocket_server import start_websocket_server, broadcast_to_plugins
+from ui.tray_icon import start_tray_icon, set_personal_connected, set_work_connected, set_plugin_connected
 from logger import Logger
 
 load_dotenv()
@@ -88,6 +90,11 @@ async def main():
     The function runs until the program is terminated.
     Called when the script is run directly.
     """
+    logger.debug(f"Python executable running this: {sys.executable}")
+    
+    #Start Tray icon
+    start_tray_icon()
+
     # Inject broadcast function into ConnectionManager
     connection_manager.set_broadcast_callback(broadcast_to_plugins)
 

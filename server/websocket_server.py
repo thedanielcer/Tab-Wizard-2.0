@@ -14,6 +14,7 @@ import requests
 from core.favicon_handler import get_favicon_string_base64
 from core.wizard_core import get_debug_port, activate_tab, get_tabs, focus_edge_window
 from core.tab_title_cleaner import clean_tab_title
+from ui.tray_icon import set_plugin_connected
 
 from logger import Logger
 
@@ -38,6 +39,7 @@ async def websocket_handler(websocket):
     """
     logger.info("Plugin connected via WebSocket")
     connected_websockets.add(websocket)
+    set_plugin_connected(True)
     try:
         async for message in websocket:
             logger.debug(f"Received from plugin: {message}")
@@ -59,8 +61,10 @@ async def websocket_handler(websocket):
 
     except websockets.exceptions.ConnectionClosed:
         logger.info("Plugin disconnected")
+        set_plugin_connected(False)
     finally:
         connected_websockets.remove(websocket)
+        set_plugin_connected(False)
 
 async def start_websocket_server(host: str, port: int):
     """Start the WebSocket server.
