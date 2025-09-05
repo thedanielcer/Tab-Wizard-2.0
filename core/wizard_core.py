@@ -71,38 +71,50 @@ def launch_edge_on_selected_tab(desired_url, profile = "personal"):
     time.sleep(2)
 
 # === FOCUS EDGE WINDOW ===
-def focus_edge_window(profile = "personal"):
+def focus_edge_window(profile = "personal", window_handle = None):
     """Focus the Edge browser window for a specific profile.
     
     Args:
         profile: Either "personal" or "work" indicating which browser profile to focus.
+        window_handle: Optional window handle to focus a specific window. If None, focuses the most recently used window.
     
     This function:
     1. Searches for the Edge window with the appropriate title
-    2. Restores the window if it's minimized
-    3. Brings the window to the foreground
-    
-    Called by focus_or_open_tab() when a tab needs to be focused.
+    2. If window_handle is provided, focuses that specific window
+    3. Otherwise, focuses the most recently used window
+    4. Restores the window if it's minimized
+    5. Brings the window to the foreground
     """
     logger.info(f"Looking for edge window on {profile} profile")
     # Determine the window title based on profile
     title_part = "work debug" if profile == "work" else "personal"
-    # Find visible, non-minimized Edge windows
-    edge_window = [w for w in gw.getWindowsWithTitle(f'{title_part} - microsoft\u200b edge') if w.title.lower() and not w.isMinimized]
-
-    if not edge_window:
-        logger.error("No edge window found")
-        # Try to find any Edge window, even if minimized
-        edge_window = [w for w in gw.getWindowsWithTitle(f'{title_part} - microsoft\u200b edge')]
     
-    if edge_window:
-        edge_window = edge_window[0]
-        logger.debug(f"Edge window found: {edge_window.title}")
-        if edge_window.isMinimized:
-            logger.debug("Edge was minimized, restoring")
-            edge_window.restore()
-        logger.debug("Activating edge window")
-        edge_window.activate()
+    # Get all matching windows
+    all_windows = [w for w in gw.getWindowsWithTitle(f'{title_part} - microsoft\u200b edge') if w.title.lower()]
+    
+    if not all_windows:
+        logger.error("No edge window found")
+        return
+    
+    # If window_handle is provided, find that specific window
+    if window_handle is not None:
+        target_window = next((w for w in all_windows if w._hWnd == window_handle), None)
+        if target_window:
+            edge_window = target_window
+        else:
+            logger.error(f"Window with handle {window_handle} not found")
+            return
+    else:
+        # Sort windows by last access time (most recent first)
+        all_windows.sort(key=lambda w: w._lastAccessTime, reverse=True)
+        edge_window = all_windows[0]
+    
+    logger.debug(f"Edge window found: {edge_window.title}")
+    if edge_window.isMinimized:
+        logger.debug("Edge was minimized, restoring")
+        edge_window.restore()
+    logger.debug("Activating edge window")
+    edge_window.activate()
 
 # === ACTIVATE DESIRED TAB ===
 def activate_tab(tab_id, debug_port):
